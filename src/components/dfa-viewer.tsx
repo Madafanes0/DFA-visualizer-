@@ -16,12 +16,14 @@ import "@xyflow/react/dist/style.css";
 import { toPng } from "html-to-image";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { DfaSelfLoopEdge } from "@/components/dfa-self-loop-edge";
 import type { DfaStateVariant } from "@/components/dfa-state-node";
 import { DfaStateNode } from "@/components/dfa-state-node";
 import type { DFA } from "@/lib/dfa";
 import { formatMergedTransitionLabel, layoutStates, mergeTransitionLabels, orderStateIds } from "@/lib/dfa-layout";
 
 const nodeTypes = { dfaState: DfaStateNode };
+const edgeTypes = { dfaSelfLoop: DfaSelfLoopEdge };
 
 interface DfaViewerProps {
   dfa: DFA;
@@ -67,19 +69,31 @@ function buildFlowGraph(dfa: DFA): { nodes: Node[]; edges: Edge[] } {
   const merged = mergeTransitionLabels(dfa.transitions);
   let ei = 0;
   const edges: Edge[] = [];
+  const labelChrome = {
+    labelStyle: { fill: "#0f172a", fontWeight: 600, fontSize: 12 },
+    labelBgStyle: { fill: "#fff7ed" },
+    labelBgPadding: [4, 6] as [number, number],
+    labelBgBorderRadius: 4,
+  };
+
   for (const { from, to, symbols } of merged.values()) {
     const label = formatMergedTransitionLabel(dfa, from, to, symbols);
+    const isSelf = from === to;
     edges.push({
       id: `e${ei++}`,
       source: from,
       target: to,
       label,
+      ...labelChrome,
       markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18, color: "#334155" },
-      style: { stroke: "#334155", strokeWidth: 2 },
-      labelStyle: { fill: "#0f172a", fontWeight: 600, fontSize: 12 },
-      labelBgStyle: { fill: "#fff7ed" },
-      labelBgPadding: [4, 6] as [number, number],
-      labelBgBorderRadius: 4,
+      style: { stroke: "#334155", strokeWidth: isSelf ? 2.5 : 2 },
+      ...(isSelf
+        ? {
+            sourceHandle: "self-loop-source",
+            targetHandle: "self-loop-target",
+            type: "dfaSelfLoop" as const,
+          }
+        : {}),
     });
   }
 
@@ -148,6 +162,7 @@ export function DfaViewer({ dfa }: DfaViewerProps) {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           fitView
           fitViewOptions={{ padding: 0.2 }}
           proOptions={{ hideAttribution: true }}
